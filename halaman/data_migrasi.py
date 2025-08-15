@@ -87,15 +87,21 @@ def app():
     df = get_population_data()
 
     # Tampilkan tabel dengan tombol hapus per baris
-    col1, col2, col3, col4= st.columns([2, 3, 3, 2])
+    col1, col2, col3, col4, col5= st.columns([1, 1, 1, 2, 5])
     with col1:
         st.write("Tahun")
+        st.write("")
+        st.write("")
     with col2:
         st.write("Migrasi Masuk")
     with col3:
         st.write("Migrasi Keluar")
     with col4:
+        st.write("")
         st.write("Hapus")
+        st.write("")
+    with col5:
+        st.write("")
 
     # Dialog untuk konfirmasi update
     @st.dialog("Konfirmasi Perubahan")
@@ -138,6 +144,8 @@ def app():
         with col4:
             if st.button("Hapus", key=f"hapus_{index}"):
                 confirm_delete(int(row["id_tahun"]))  # Konversi ke integer
+        with col5:
+            st.write("")
 
         # Jika ada perubahan data, tampilkan dialog konfirmasi update
         if (migrasi_masuk != row["migrasi_masuk"] or

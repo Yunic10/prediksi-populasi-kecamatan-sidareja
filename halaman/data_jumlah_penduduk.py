@@ -87,9 +87,13 @@ def app():
 
     # Ambil data penduduk
     df = get_population_data()
+    
+    # Cari tahun minimum yang ada di data
+    min_year = df['id_tahun'].min() if not df.empty else 2023
+    max_year = 3000
 
     # Tampilkan tabel dengan tombol hapus per baris
-    col1, col2, col3, col4, col5 = st.columns([2, 3, 3, 3, 2])
+    col1, col2, col3, col4, col5, col6= st.columns([0.8, 1, 1.1, 1, 1, 3])
     with col1:
         st.write("Tahun")
     with col2:
@@ -100,6 +104,8 @@ def app():
         st.write("Total")
     with col5:
         st.write("Hapus") 
+    with col6:
+        st.write("")
 
     # Dialog untuk konfirmasi update
     @st.dialog("Konfirmasi Perubahan")
@@ -148,6 +154,8 @@ def app():
         with col5:
             if st.button("Hapus", key=f"hapus_{index}"):
                 confirm_delete(int(row["id_tahun"]))  # Konversi ke integer
+        with col6:
+            st.write("")
 
         # Jika ada perubahan data, tampilkan dialog konfirmasi update
         if (laki_laki != row["laki_laki"] or perempuan != row["perempuan"]):
@@ -155,28 +163,59 @@ def app():
 
     # Form untuk menambahkan data baru
     st.subheader("Tambah Data Baru")
-    with st.form(f"add_form_{st.session_state.form_key}"):
-        col1, col2 = st.columns(2)
-        with col1:
-            tahun_baru = st.number_input("Masukkan tahun", min_value=2024, max_value=3000, step=1, format="%d", key=f"tahun_input_{st.session_state.form_key}")
-        with col2:
-            st.write("")  # Spacer
-        
-        col3, col4 = st.columns(2)
-        with col3:
-            laki_laki = st.number_input("Jumlah Laki-laki", min_value=0, step=1, key=f"laki_input_{st.session_state.form_key}")
-        with col4:
-            perempuan = st.number_input("Jumlah Perempuan", min_value=0, step=1, key=f"perempuan_input_{st.session_state.form_key}")
-        
-        # Hitung total otomatis
-        jumlah_penduduk = laki_laki + perempuan
-        st.write(f"**Total Jumlah Penduduk:** {jumlah_penduduk}")
-        
-        if st.form_submit_button("Tambah Data"):
-            if jumlah_penduduk == 0:
-                st.error("Jumlah penduduk tidak boleh nol!")
-            elif check_year_exists(tahun_baru):
-                st.error(f"Data penduduk untuk tahun {tahun_baru} sudah ada!")
-            else:
-                add_year_if_not_exists(tahun_baru)
-                confirm_tambah(tahun_baru, laki_laki, perempuan)
+
+    # Gunakan kolom untuk layout form
+    col1, col2 = st.columns([1, 2.5])
+    with col1:
+        # Buat form di dalam kolom
+        with st.form(f"add_form_{st.session_state.form_key}"):
+            # Gunakan kolom untuk input field
+            input_col1, input_col2 = st.columns([1, 1])
+            
+            with input_col1:
+                tahun_baru = st.number_input(
+                    "Tahun", 
+                    min_value=min_year,  # Gunakan nilai minimum dari data yang ada
+                    max_value=max_year, 
+                    step=1, 
+                    format="%d", 
+                    key=f"tahun_input_{st.session_state.form_key}"
+                )
+            
+            with input_col2:
+                st.write("") 
+            
+            # Input untuk jumlah penduduk
+            laki_col, perem_col = st.columns(2)
+            with laki_col:
+                laki_laki = st.number_input(
+                    "Laki-laki", 
+                    min_value=0, 
+                    step=1, 
+                    key=f"laki_input_{st.session_state.form_key}"
+                )
+            
+            with perem_col:
+                perempuan = st.number_input(
+                    "Perempuan", 
+                    min_value=0, 
+                    step=1, 
+                    key=f"perempuan_input_{st.session_state.form_key}"
+                )
+            
+            # Hitung total otomatis
+            jumlah_penduduk = laki_laki + perempuan
+            st.write(f"**Total Jumlah Penduduk:** {jumlah_penduduk}")
+            
+            # Tombol submit
+            submit_button = st.form_submit_button("Tambah Data")
+            
+            # Logika setelah submit
+            if submit_button:
+                if jumlah_penduduk == 0:
+                    st.error("Jumlah penduduk tidak boleh nol!")
+                elif check_year_exists(tahun_baru):
+                    st.error(f"Data penduduk untuk tahun {tahun_baru} sudah ada!")
+                else:
+                    add_year_if_not_exists(tahun_baru)
+                    confirm_tambah(tahun_baru, laki_laki, perempuan)

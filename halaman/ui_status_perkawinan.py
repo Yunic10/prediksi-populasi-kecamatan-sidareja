@@ -6,7 +6,7 @@ import numpy as np
 from model import fetch_data, train_svm_model, predict_population
 
 def app():
-    st.title("Prediksi Status Perkawinan")
+    st.title("Analisis & Prediksi Status Perkawinan")
     st.markdown("---")
     
     # ======= DATA PREPARATION ======= 
@@ -16,9 +16,15 @@ def app():
         target_columns=["status_kawin", "cerai_hidup"]
     ).sort_values("id_tahun")
     
-    # Hitung perubahan
+    # Hitung perubahan dan rasio
     df["% Perubahan Kawin"] = df["status_kawin"].pct_change() * 100
     df["% Perubahan Cerai"] = df["cerai_hidup"].pct_change() * 100
+    df["Perubahan Absolut Kawin"] = df["status_kawin"].diff()
+    df["Perubahan Absolut Cerai"] = df["cerai_hidup"].diff()
+    df["Rasio Perceraian"] = df["cerai_hidup"] / df["status_kawin"] * 100
+
+    # ======= PREDIKSI MASA DEPAN =======
+    st.header("Prediksi 3 Tahun ke Depan")
     
     # Train model untuk kedua kategori
     models = {}
@@ -48,169 +54,280 @@ def app():
         'status_kawin': (predictions['status_kawin'] - last_values['status_kawin']) / last_values['status_kawin'] * 100,
         'cerai_hidup': (predictions['cerai_hidup'] - last_values['cerai_hidup']) / last_values['cerai_hidup'] * 100
     }
+    abs_changes = {
+        'status_kawin': predictions['status_kawin'] - last_values['status_kawin'],
+        'cerai_hidup': predictions['cerai_hidup'] - last_values['cerai_hidup']
+    }
 
     # ======= PREDICTION DISPLAY =======
     cols = st.columns(2)
     with cols[0]:
-        st.metric(
-            f"Prediksi Kawin {last_year+1}", 
-            f"{predictions['status_kawin'][0]:,.0f}",
-            delta=f"{changes['status_kawin'][0]:+.1f}%"
-        )
-        st.metric(
-            f"Prediksi Kawin {last_year+2}", 
-            f"{predictions['status_kawin'][1]:,.0f}",
-            delta=f"{changes['status_kawin'][1]:+.1f}%"
-        )
-        st.metric(
-            f"Prediksi Kawin {last_year+3}", 
-            f"{predictions['status_kawin'][2]:,.0f}",
-            delta=f"{changes['status_kawin'][2]:+.1f}%"
-        )
-
+        st.subheader("Status Kawin")
+        for i, year in enumerate([last_year+1, last_year+2, last_year+3]):
+            st.metric(
+                f"Prediksi {year}", 
+                f"{predictions['status_kawin'][i]:,.0f}",
+                delta=f"{abs_changes['status_kawin'][i]:+,.0f} ({changes['status_kawin'][i]:+.1f}%)"
+            )
+    
     with cols[1]:
-        st.metric(
-            "Prediksi Cerai Hidup (2024)",
-            f"{predictions['cerai_hidup'][0]:,.0f}",
-            delta=f"{changes['cerai_hidup'][0]:+.1f}%"
-        )
-        st.metric(
-            "Prediksi Cerai Hidup (2025)",
-            f"{predictions['cerai_hidup'][1]:,.0f}",
-            delta=f"{changes['cerai_hidup'][1]:+.1f}%"
-        )
-        st.metric(
-            "Prediksi Cerai Hidup (2026)",
-            f"{predictions['cerai_hidup'][2]:,.0f}",
-            delta=f"{changes['cerai_hidup'][2]:+.1f}%"
-        )
+        st.subheader("Cerai Hidup")
+        for i, year in enumerate([last_year+1, last_year+2, last_year+3]):
+            st.metric(
+                f"Prediksi {year}", 
+                f"{predictions['cerai_hidup'][i]:,.0f}",
+                delta=f"{abs_changes['cerai_hidup'][i]:+,.0f} ({changes['cerai_hidup'][i]:+.1f}%)"
+            )
     
-    # ======= VISUALIZATION =======
-    st.header("Trend Historis & Prediksi")
+    # Hitung prediksi rasio perceraian
+    pred_ratio = [cerai/kawin*100 for kawin, cerai in zip(predictions['status_kawin'], predictions['cerai_hidup'])]
     
-    # Siapkan data untuk visualisasi
-    viz_df = df.tail(5).copy()
-    viz_df['Type'] = 'Historical'
     
-    # Tambahkan data prediksi
-    pred_df = pd.DataFrame({
-        'id_tahun': next_years.flatten(),
-        'status_kawin': predictions['status_kawin'],
-        'cerai_hidup': predictions['cerai_hidup'],
-        'Type': ['Predicted'] * 3
-    })
-    viz_df = pd.concat([viz_df, pred_df])
+    # ======= ANALISIS TREND HISTORIS =======
+    st.header("Analisis Tren Historis")
     
-    # Buat visualisasi bar chart
-    fig_bar = go.Figure()
-
-    # Data historis
-    fig_bar.add_trace(go.Bar(
-        x=viz_df[viz_df['Type']=='Historical']['id_tahun'],
-        y=viz_df[viz_df['Type']=='Historical']['status_kawin'],
-        name='Status Kawin (Historical)',
-        marker_color='#2ecc71'
-    ))
-
-    fig_bar.add_trace(go.Bar(
-        x=viz_df[viz_df['Type']=='Historical']['id_tahun'],
-        y=viz_df[viz_df['Type']=='Historical']['cerai_hidup'],
-        name='Cerai Hidup (Historical)',
-        marker_color='#e74c3c'
-    ))
-
-    # Data prediksi
-    fig_bar.add_trace(go.Bar(
-        x=pred_df['id_tahun'],
-        y=pred_df['status_kawin'],
-        name='Status Kawin (Predicted)',
-        marker_color='#27ae60'
-    ))
-
-    fig_bar.add_trace(go.Bar(
-        x=pred_df['id_tahun'],
-        y=pred_df['cerai_hidup'],
-        name='Cerai Hidup (Predicted)',
-        marker_color='#c0392b'
-    ))
-
-    fig_bar.update_layout(
-        barmode='group',
-        title='Perbandingan Status Perkawinan',
+    col1, col2 = st.columns(2)
+    
+    with col1:
+        # Statistik untuk status kawin
+        max_kawin = df["status_kawin"].max()
+        min_kawin = df["status_kawin"].min()
+        avg_kawin = df["status_kawin"].mean()
+        last_kawin = df.iloc[-1]["status_kawin"]
+        
+        st.metric("Status Kawin Tertinggi", f"{max_kawin:,.0f}", 
+                  delta=f"{df.loc[df['status_kawin'].idxmax(), 'id_tahun']}")
+        st.metric("Rata-rata Historis Kawin", f"{avg_kawin:,.0f}")
+    
+    with col2:
+        # Statistik untuk cerai hidup
+        max_cerai = df["cerai_hidup"].max()
+        min_cerai = df["cerai_hidup"].min()
+        avg_cerai = df["cerai_hidup"].mean()
+        last_cerai = df.iloc[-1]["cerai_hidup"]
+        
+        st.metric("Cerai Hidup Tertinggi", f"{max_cerai:,.0f}", 
+                  delta=f"{df.loc[df['cerai_hidup'].idxmax(), 'id_tahun']}")
+        st.metric("Rata-rata Historis Cerai", f"{avg_cerai:,.0f}")
+    
+    # ======= VISUALISASI TREND =======
+    fig_trend = go.Figure()
+    
+    # Garis trend status kawin (PERBAIKAN: TAMBAHKAN KOMA SETELAH marker)
+    fig_trend.add_trace(go.Scatter(
+        x=df['id_tahun'],
+        y=df['status_kawin'],
+        mode='lines+markers',
+        name='Status Kawin',
+        line=dict(color='#2ecc71', width=3),
+        marker=dict(size=8)  # PERBAIKAN: TAMBAHKAN KOMA DI SINI
+    ))  # PERBAIKAN: TUTUP DENGAN BENAR
+    
+    # Garis trend cerai hidup (PERBAIKAN: TAMBAHKAN KOMA SETELAH marker)
+    fig_trend.add_trace(go.Scatter(
+        x=df['id_tahun'],
+        y=df['cerai_hidup'],
+        mode='lines+markers',
+        name='Cerai Hidup',
+        line=dict(color='#e74c3c', width=3),
+        marker=dict(size=8)  # PERBAIKAN: TAMBAHKAN KOMA DI SINI
+    ))  # PERBAIKAN: TUTUP DENGAN BENAR
+    
+    fig_trend.update_layout(
+        title='Tren Status Perkawinan',
         xaxis_title='Tahun',
         yaxis_title='Jumlah Penduduk',
-        legend_title="Kategori"
+        hovermode='x unified',
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.02,
+            xanchor="right",
+            x=1
+        )
     )
     
-    st.plotly_chart(fig_bar, use_container_width=True)
+    st.plotly_chart(fig_trend, use_container_width=True)
     
-    # ======= TABEL DETAIL =======
-    st.header("Detail Data Historis")
+    # ======= ANALISIS RASIO PERCERAIAN =======
+    st.subheader("Analisis Rasio Perceraian")
     
-    # Format tabel
-    display_df = df.rename(columns={
-        "id_tahun": "Tahun",
-        "status_kawin": "Kawin (Jiwa)",
-        "% Perubahan Kawin": "% Δ Kawin",
-        "cerai_hidup": "Cerai Hidup (Jiwa)", 
-        "% Perubahan Cerai": "% Δ Cerai"
-    })
+    # Visualisasi rasio perceraian
+    fig_ratio = go.Figure()
     
-    # Konversi ke string dengan format yang tepat
-    display_df['Tahun'] = display_df['Tahun'].astype(str)  # Pastikan tahun sebagai string
-    display_df['Kawin (Jiwa)'] = display_df['Kawin (Jiwa)'].apply(lambda x: f"{int(x):,}")
-    display_df['Cerai Hidup (Jiwa)'] = display_df['Cerai Hidup (Jiwa)'].apply(lambda x: f"{int(x):,}")
-    display_df['% Δ Kawin'] = display_df['% Δ Kawin'].apply(lambda x: f"{x:+.1f}%" if pd.notnull(x) else "")
-    display_df['% Δ Cerai'] = display_df['% Δ Cerai'].apply(lambda x: f"{x:+.1f}%" if pd.notnull(x) else "")
+    fig_ratio.add_trace(go.Scatter(
+        x=df['id_tahun'],
+        y=df['Rasio Perceraian'],
+        mode='lines+markers',
+        name='Rasio Perceraian',
+        line=dict(color='#9b59b6', width=3)
+    ))  # PERBAIKAN: TUTUP DENGAN BENAR
     
-    # Fungsi styling khusus
-    def style_negative_positive(val):
-        if not isinstance(val, str) or len(val) == 0:
-            return ''
-        if (val.startswith('+') or val[0].isdigit()) and '%' in val:
-            color = '#2ecc71'  # Hijau untuk positif
-        elif val.startswith('-') and '%' in val:
-            color = '#e74c3c'  # Merah untuk negatif
-        else:
-            return ''
-        return f'color: {color}'
+    fig_ratio.add_trace(go.Bar(
+        x=df['id_tahun'],
+        y=df['cerai_hidup'],
+        name='Cerai Hidup',
+        marker_color='#e74c3c',
+        opacity=0.3,
+        yaxis='y2'
+    ))  # PERBAIKAN: TUTUP DENGAN BENAR
     
-    # Terapkan styling
-    styled_df = (
-        display_df.style
-        .map(style_negative_positive, subset=["% Δ Kawin", "% Δ Cerai"])
-        .format(None, na_rep="")  # Handle nilai kosong
+    fig_ratio.update_layout(
+        title='Rasio Perceraian (Cerai Hidup / Status Kawin)',
+        xaxis_title='Tahun',
+        yaxis_title='Rasio Perceraian (%)',
+        yaxis2=dict(
+            title='Jumlah Cerai Hidup',
+            overlaying='y',
+            side='right'
+        ),
+        hovermode='x unified'
     )
     
-    st.dataframe(
-        styled_df,
-        use_container_width=True,
-        hide_index=True
-    )
-
-    st.write("*% Δ Kawin : presentase perubahan jumlah status kawin dari data sebelumnya")
-    st.write("*% Δ Cerai : presentase perubahan jumlah status cerai dari data sebelumnya")
+    st.plotly_chart(fig_ratio, use_container_width=True)
+    
+    # Interpretasi rasio
+    last_ratio = df.iloc[-1]['Rasio Perceraian']
+    avg_ratio = df['Rasio Perceraian'].mean()
+    
+    if last_ratio > avg_ratio * 1.2:
+        st.error(f"⚠️ **Tingkat Perceraian Tinggi**: Rasio perceraian tahun terakhir ({last_ratio:.1f}%) "
+                 f"signifikan di atas rata-rata historis ({avg_ratio:.1f}%)")
+    elif last_ratio < avg_ratio * 0.8:
+        st.success(f"✅ **Tingkat Perceraian Rendah**: Rasio perceraian tahun terakhir ({last_ratio:.1f}%) "
+                  f"signifikan di bawah rata-rata historis ({avg_ratio:.1f}%)")
+    else:
+        st.info(f"ℹ️ **Tingkat Perceraian Stabil**: Rasio perceraian tahun terakhir ({last_ratio:.1f}%) "
+               f"mendekati rata-rata historis ({avg_ratio:.1f}%)")
+    
+    # ======= ANALISIS DAMPAK SOSIAL =======
+    st.header("Analisis Dampak Sosial")
+    
+    # Hitung perubahan rasio perceraian
+    last_ratio_value = df.iloc[-1]['Rasio Perceraian']
+    pred_ratio_change = [(ratio - last_ratio_value) for ratio in pred_ratio]
+    
+    # Buat rekomendasi berdasarkan tren
+    if any(change > 1.0 for change in pred_ratio_change):
+        recommendation = """
+        **⚠️ Peringatan: Diprediksi Peningkatan Tingkat Perceraian**
+        - Perlu program konseling keluarga dan pernikahan
+        - Tingkatkan edukasi tentang kesehatan hubungan
+        - Sediakan layanan dukungan untuk keluarga bermasalah
+        """
+        icon = "⚠️"
+        color = "#e74c3c"
+    elif all(change < 0 for change in pred_ratio_change):
+        recommendation = """
+        **✅ Tren Positif: Diprediksi Penurunan Tingkat Perceraian**
+        - Pertahankan program pencegahan perceraian
+        - Tingkatkan kualitas program bimbingan perkawinan
+        - Berikan apresiasi kepada lembaga yang berhasil menekan perceraian
+        """
+        icon = "✅"
+        color = "#2ecc71"
+    else:
+        recommendation = """
+        **↔️ Tren Stabil: Tingkat Perceraian Diprediksi Relatif Konstan**
+        - Monitor tren perceraian di berbagai wilayah
+        - Tingkatkan akses terhadap layanan konseling
+        - Lakukan penelitian mendalam tentang faktor penyebab perceraian
+        """
+        icon = "ℹ️"
+        color = "#3498db"
+    
+    st.markdown(f"""
+    <div style="background-color:{color}20; padding:15px; border-radius:10px; border-left:4px solid {color};">
+        <h4>{icon} Rekomendasi Kebijakan Berdasarkan Prediksi</h4>
+        {recommendation}
+    </div>
+    """, unsafe_allow_html=True)
+    
     
     # ======= MODEL PERFORMANCE =======
-    st.header("Model Prediksi Berdasarkan MAPE dan R²")
+    st.header("Evaluasi Model Prediksi")
     
-    perf_df = pd.DataFrame(metrics).T.reset_index()
-    perf_df.columns = ['Kategori', 'MAPE (%)', 'R²']
+    # Tampilkan metrik dalam bentuk kartu
+    col1, col2 = st.columns(2)
     
-    # Format sebagai string
-    perf_df['MAPE (%)'] = perf_df['MAPE (%)'].apply(lambda x: f"{x:.1f}%")
-    perf_df['R²'] = perf_df['R²'].apply(lambda x: f"{x:.3f}")
+    with col1:
+        st.metric("MAPE Status Kawin", f"{metrics['status_kawin']['MAPE']:.1f}%")
+        st.metric("R² Status Kawin", f"{metrics['status_kawin']['R²']:.3f}")
     
-    st.dataframe(
-        perf_df,
-        use_container_width=True,
-        hide_index=True
+    with col2:
+        st.metric("MAPE Cerai Hidup", f"{metrics['cerai_hidup']['MAPE']:.1f}%")
+        st.metric("R² Cerai Hidup", f"{metrics['cerai_hidup']['R²']:.3f}")
+    
+    # Interpretasi metrik
+    st.markdown("""
+    **Interpretasi Kinerja Model:**
+    - **MAPE < 5%**: Akurasi sangat tinggi
+    - **MAPE 5-10%**: Akurasi baik
+    - **MAPE 10-20%**: Akurasi wajar
+    - **MAPE > 20%**: Akurasi rendah
+    
+    - **R² > 0.8**: Model sangat baik menjelaskan variasi data
+    - **R² 0.5-0.8**: Model cukup baik
+    - **R² < 0.5**: Model kurang menjelaskan variasi data
+    """)
+    
+    # Visualisasi akurasi model
+    # Prediksi untuk tahun-tahun historis
+    historical_years = np.array(df['id_tahun']).reshape(-1, 1)
+    historical_preds_kawin = models['status_kawin'].predict(historical_years)
+    historical_preds_cerai = models['cerai_hidup'].predict(historical_years)
+    
+    fig_accuracy = go.Figure()
+    
+    # Status kawin aktual vs prediksi
+    fig_accuracy.add_trace(go.Scatter(
+        x=df['id_tahun'],
+        y=df['status_kawin'],
+        mode='lines+markers',
+        name='Status Kawin Aktual',
+        line=dict(color='#2ecc71', width=2))
+    )  # PERBAIKAN: TUTUP DENGAN BENAR
+    
+    fig_accuracy.add_trace(go.Scatter(
+        x=df['id_tahun'],
+        y=historical_preds_kawin,
+        mode='lines',
+        name='Status Kawin Prediksi',
+        line=dict(color='#27ae60', width=2, dash='dash'))
+    )  # PERBAIKAN: TUTUP DENGAN BENAR
+    
+    # Cerai hidup aktual vs prediksi
+    fig_accuracy.add_trace(go.Scatter(
+        x=df['id_tahun'],
+        y=df['cerai_hidup'],
+        mode='lines+markers',
+        name='Cerai Hidup Aktual',
+        line=dict(color='#e74c3c', width=2))
+    )  # PERBAIKAN: TUTUP DENGAN BENAR
+    
+    fig_accuracy.add_trace(go.Scatter(
+        x=df['id_tahun'],
+        y=historical_preds_cerai,
+        mode='lines',
+        name='Cerai Hidup Prediksi',
+        line=dict(color='#c0392b', width=2, dash='dash'))
+    )  # PERBAIKAN: TUTUP DENGAN BENAR
+    
+    fig_accuracy.update_layout(
+        title='Akurasi Model pada Data Historis',
+        xaxis_title='Tahun',
+        yaxis_title='Jumlah Penduduk',
+        hovermode='x unified',
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.02,
+            xanchor="right",
+            x=1
+        )
     )
-
-    st.write("*MAPE (Mean Absolute Precentage Error) : Rata - rata presentase dibandingkan dengan nilai aslinya. " \
-    "Semakin kecil MAPE semakin akurat model")
-    st.write("*R-squared : Mengukur seberapa baik model menjelaskan variasi data. " \
-    "Semakin mendekati angka 1 semakin baik model menjelaskan variasi data")
+    
+    st.plotly_chart(fig_accuracy, use_container_width=True)
 
     st.markdown("---")
     st.caption("© 2025 - Yudith Nico Priambodo")

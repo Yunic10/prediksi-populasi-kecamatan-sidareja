@@ -3,6 +3,7 @@ import pandas as pd
 import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
+import matplotlib.pyplot as plt
 from model import fetch_data, train_svm_model, predict_population
 
 @st.cache_data
@@ -35,7 +36,7 @@ def fetch_population_data():
         return pd.DataFrame()
 
 def app():
-    st.title("Prediksi Jumlah Penduduk per Kelompok Umur")
+    st.title("Prediksi dan Analisis Penduduk per Kelompok Umur")
     st.markdown("---")
     
     # Load data dengan caching
@@ -52,18 +53,181 @@ def app():
         st.write("Kolom yang tersedia:", df.columns.tolist())
         st.stop()
     
-    # Calculate percentage changes
+    # 3. Tampilkan Prediksi Detail per Kelompok Umur
+    st.subheader("Detail Prediksi per Kelompok Umur")
+    
+    # Age group selector
+    selected_group = st.selectbox(
+        "Pilih Kelompok Umur untuk Detail:",
+        age_groups
+    )
+    
+    # Show metrics for selected group
+    group_pred = pred_df[pred_df['Kelompok Umur'] == selected_group]
+    last_values = df[(df['id_tahun'] == last_year) & (df['kategori_usia'] == selected_group)].iloc[0]
+    
+    cols = st.columns(3)
+    with cols[0]:
+        st.markdown("**Total Penduduk**")
+        for i, year in enumerate(years):
+            st.metric(
+                f"Prediksi {year}", 
+                f"{group_pred[group_pred['Tahun'] == year]['Total'].values[0]:,.0f}",
+                delta=f"{group_pred[group_pred['Tahun'] == year]['% Δ Total'].values[0]:+.1f}%"
+            )
+    
+    with cols[1]:
+        st.markdown("**Laki-laki**")
+        for i, year in enumerate(years):
+            st.metric(
+                f"Prediksi {year}", 
+                f"{group_pred[group_pred['Tahun'] == year]['Laki-laki'].values[0]:,.0f}",
+                delta=f"{group_pred[group_pred['Tahun'] == year]['% Δ Laki'].values[0]:+.1f}%"
+            )
+    
+    with cols[2]:
+        st.markdown("**Perempuan**")
+        for i, year in enumerate(years):
+            st.metric(
+                f"Prediksi {year}", 
+                f"{group_pred[group_pred['Tahun'] == year]['Perempuan'].values[0]:,.0f}",
+                delta=f"{group_pred[group_pred['Tahun'] == year]['% Δ Perempuan'].values[0]:+.1f}%"
+            )
+    # ======= ANALISIS HISTORIS =======
+    st.header("Analisis Komposisi Penduduk")
+    
+    # 1. Distribusi Penduduk Tahun Terakhir
+    st.subheader("Distribusi Penduduk Berdasarkan Kelompok Umur")
+    
+    last_year = df['id_tahun'].max()
+    last_data = df[df['id_tahun'] == last_year]
+    
+    # Hitung total penduduk
+    total_population = last_data['total'].sum()
+    
+    # Pie chart untuk distribusi kelompok umur
+    fig_pie = px.pie(
+        last_data,
+        names='kategori_usia',
+        values='total',
+        title=f'Distribusi Penduduk Tahun {last_year}',
+        hole=0.3,
+        color_discrete_sequence=px.colors.sequential.RdBu
+    )
+    fig_pie.update_traces(
+        textposition='inside', 
+        textinfo='percent+label',
+        hovertemplate="<b>%{label}</b><br>%{value:,.0f} orang (%{percent})"
+    )
+    
+    # Bar chart untuk perbandingan gender
+    fig_bar = go.Figure()
+    
+    fig_bar.add_trace(go.Bar(
+        x=last_data['kategori_usia'],
+        y=last_data['laki_laki'],
+        name='Laki-laki',
+        marker_color='#3498db'
+    ))
+    
+    fig_bar.add_trace(go.Bar(
+        x=last_data['kategori_usia'],
+        y=last_data['perempuan'],
+        name='Perempuan',
+        marker_color='#e74c3c'
+    ))
+    
+    fig_bar.update_layout(
+        title=f'Komposisi Gender per Kelompok Umur ({last_year})',
+        xaxis_title='Kelompok Umur',
+        yaxis_title='Jumlah Penduduk',
+        barmode='group'
+    )
+    
+    # Tampilkan visualisasi
+    col1, col2 = st.columns(2)
+    with col1:
+        st.plotly_chart(fig_pie, use_container_width=True)
+    with col2:
+        st.plotly_chart(fig_bar, use_container_width=True)
+    
+    # 2. Tren Pertumbuhan per Kelompok Umur
+    st.subheader("Tren Pertumbuhan Penduduk per Kelompok Umur")
+    
+    # Hitung perubahan persentase untuk setiap kelompok
     df_grouped = df.groupby('kategori_usia')
     for col in ['laki_laki', 'perempuan', 'total']:
         if col in df.columns:
             df[f'% Perubahan {col}'] = df_grouped[col].pct_change() * 100
     
-    # Train models for each age group
+    # Visualisasi tren pertumbuhan
+    fig_growth = px.line(
+        df,
+        x='id_tahun',
+        y='% Perubahan total',
+        color='kategori_usia',
+        markers=True,
+        title='Tren Pertumbuhan Penduduk per Kelompok Umur',
+        labels={'% Perubahan total': 'Pertumbuhan Tahunan (%)', 'id_tahun': 'Tahun'}
+    )
+    
+    fig_growth.update_layout(
+        hovermode='x unified',
+        legend_title='Kelompok Umur',
+        yaxis_title='Pertumbuhan (%)'
+    )
+    
+    st.plotly_chart(fig_growth, use_container_width=True)
+    
+    # 3. Rasio Gender per Kelompok Umur
+    st.subheader("Rasio Gender per Kelompok Umur")
+    
+    # Hitung rasio gender
+    df['Rasio Gender'] = df['laki_laki'] / df['perempuan']
+    
+    # Visualisasi rasio gender
+    fig_ratio = px.line(
+        df,
+        x='id_tahun',
+        y='Rasio Gender',
+        color='kategori_usia',
+        markers=True,
+        title='Rasio Gender (Laki-laki : Perempuan)',
+        labels={'Rasio Gender': 'Rasio (Laki-laki/Perempuan)', 'id_tahun': 'Tahun'}
+    )
+    
+    fig_ratio.update_layout(
+        hovermode='x unified',
+        legend_title='Kelompok Umur',
+        yaxis_title='Rasio Gender'
+    )
+    fig_ratio.add_hline(y=1.0, line_dash="dash", line_color="grey", opacity=0.7)
+    
+    st.plotly_chart(fig_ratio, use_container_width=True)
+    
+    # Interpretasi rasio
+    last_ratios = df[df['id_tahun'] == last_year][['kategori_usia', 'Rasio Gender']]
+    st.write("**Interpretasi Rasio Gender Tahun Terakhir:**")
+    for _, row in last_ratios.iterrows():
+        ratio = row['Rasio Gender']
+        interpretation = ""
+        if ratio > 1.05:
+            interpretation = f"Lebih banyak laki-laki (rasio {ratio:.2f}:1)"
+        elif ratio < 0.95:
+            interpretation = f"Lebih banyak perempuan (rasio {ratio:.2f}:1)"
+        else:
+            interpretation = f"Seimbang (rasio {ratio:.2f}:1)"
+        st.info(f"- **{row['kategori_usia']}**: {interpretation}")
+    
+    # ======= PREDIKSI MASA DEPAN =======
+    st.header("Prediksi Jumlah Penduduk per Kelompok Umur")
+    
+    # Train models untuk setiap kelompok umur
     models = {}
     metrics = {}
     
     for group in age_groups:
-        # Filter data for the current age group
+        # Filter data untuk kelompok umur saat ini
         group_data = df[df['kategori_usia'] == group]
         
         if len(group_data) < 2:
@@ -104,8 +268,7 @@ def app():
             'R² Perempuan': r2_perempuan
         }
     
-    # Make predictions for 2024-2026
-    last_year = df['id_tahun'].max()
+    # Buat prediksi untuk 2024-2026
     next_years = np.array([last_year + 1, last_year + 2, last_year + 3]).reshape(-1, 1)
     
     pred_data = []
@@ -113,17 +276,17 @@ def app():
         if group not in models:
             continue
             
-        # Get predictions
+        # Dapatkan prediksi
         pred_total = models[group]['total'].predict(next_years)
         pred_laki = models[group]['laki_laki'].predict(next_years)
         pred_perempuan = models[group]['perempuan'].predict(next_years)
         
-        # Get last historical values
+        # Dapatkan nilai historis terakhir
         filtered_df = df[(df['id_tahun'] == last_year) & (df['kategori_usia'] == group)]
         if not filtered_df.empty:
             last_values = filtered_df.iloc[0]
             
-            # Calculate percentage changes
+            # Hitung perubahan persentase
             changes_total = (pred_total - last_values['total']) / last_values['total'] * 100
             changes_laki = (pred_laki - last_values['laki_laki']) / last_values['laki_laki'] * 100
             changes_perempuan = (pred_perempuan - last_values['perempuan']) / last_values['perempuan'] * 100
@@ -148,124 +311,87 @@ def app():
         
     pred_df = pd.DataFrame(pred_data)
     
-    # Display predictions
-    st.header("Hasil Prediksi 2024-2026")
     
-    # Age group selector
-    selected_group = st.selectbox(
-        "Pilih Kelompok Umur untuk Detail:",
-        age_groups
-    )
     
-    # Show metrics for selected group
-    group_pred = pred_df[pred_df['Kelompok Umur'] == selected_group]
-    last_values = df[(df['id_tahun'] == last_year) & (df['kategori_usia'] == selected_group)].iloc[0]
+    st.info(f"**Analisis Tren Pertumbuhan:**")
+    st.write(f"- Kelompok umur **{fastest_growing}** diprediksi tumbuh paling cepat")
+    st.write(f"- Kelompok umur **{slowest_growing}** diprediksi tumbuh paling lambat atau menyusut")
     
-    cols = st.columns(3)
-    with cols[0]:
-        for i, year in enumerate([2024, 2025, 2026]):
-            st.metric(
-                f"Prediksi {selected_group} {year}", 
-                f"{group_pred[group_pred['Tahun'] == year]['Total'].values[0]:,.0f}",
-                delta=f"{group_pred[group_pred['Tahun'] == year]['% Δ Total'].values[0]:+.1f}%"
-            )
     
-    with cols[1]:
-        for i, year in enumerate([2024, 2025, 2026]):
-            st.metric(
-                f"Prediksi {selected_group} {year}", 
-                f"{group_pred[group_pred['Tahun'] == year]['Laki-laki'].values[0]:,.0f}",
-                delta=f"{group_pred[group_pred['Tahun'] == year]['% Δ Laki'].values[0]:+.1f}%"
-            )
     
-    with cols[2]:
-        for i, year in enumerate([2024, 2025, 2026]):
-            st.metric(
-                f"Prediksi {selected_group} {year}", 
-                f"{group_pred[group_pred['Tahun'] == year]['Perempuan'].values[0]:,.0f}",
-                delta=f"{group_pred[group_pred['Tahun'] == year]['% Δ Perempuan'].values[0]:+.1f}%"
-            )
+    # 4. Tren Historis dan Prediksi untuk Kelompok Terpilih
+    st.subheader(f"Tren Historis dan Prediksi untuk Kelompok {selected_group}")
     
-    # Combined visualization for all age groups
-    st.header("Trend Historis & Prediksi per Kelompok Umur")
-
-    # Prepare data for visualization - group by age categories
-    age_categories = ['0-14', '15-60', '60+']
-
-    # Historical data grouped by age category
-    hist_df = df.groupby(['id_tahun', 'kategori_usia']).sum().reset_index()
-    hist_df = hist_df[hist_df['kategori_usia'].isin(age_categories)].tail(15)  # Last 5 years (3 categories)
-    hist_df['Type'] = 'Historical'
-
-    # Predicted data grouped by age category
-    pred_viz_df = pred_df.copy()
-    pred_viz_df = pred_viz_df[pred_viz_df['Kelompok Umur'].isin(age_categories)]
-    pred_viz_df = pred_viz_df.rename(columns={
-        'Total': 'total',
-        'Laki-laki': 'laki_laki',
-        'Perempuan': 'perempuan',
-        'Kelompok Umur': 'kategori_usia'
-    })
-    pred_viz_df['Type'] = 'Predicted'
-    pred_viz_df['id_tahun'] = pred_viz_df['Tahun']
-
-    combined_df = pd.concat([hist_df, pred_viz_df])
-
-    # Create figure
-    fig = go.Figure()
-
-    # Colors for each age category
-    age_colors = {
-        '0-14': '#3498db',
-        '15-60': '#2ecc71',
-        '60+': '#e74c3c'
-    }
-
-    # Add traces for each age category
-    for age_cat in age_categories:
-        # Historical data
-        hist_data = combined_df[(combined_df['kategori_usia'] == age_cat) & (combined_df['Type'] == 'Historical')]
-        if not hist_data.empty:
-            fig.add_trace(go.Scatter(
-                x=hist_data['id_tahun'],
-                y=hist_data['total'],
-                mode='lines+markers',
-                name=f'{age_cat} (Historical)',
-                line=dict(color=age_colors[age_cat], width=3),
-                marker=dict(size=8)
-            ))
-        
-        # Predicted data
-        pred_data = combined_df[(combined_df['kategori_usia'] == age_cat) & (combined_df['Type'] == 'Predicted')]
-        if not pred_data.empty:
-            fig.add_trace(go.Scatter(
-                x=pred_data['id_tahun'],
-                y=pred_data['total'],
-                mode='lines+markers',
-                name=f'{age_cat} (Predicted)',
-                line=dict(color=age_colors[age_cat], width=3, dash='dash'),
-                marker=dict(size=8, symbol='diamond')
-            ))
-
-    fig.update_layout(
-        title='Trend Jumlah Penduduk per Kelompok Umur (Historikal & Prediksi)',
+    # Siapkan data
+    hist_data = df[df['kategori_usia'] == selected_group]
+    pred_data = group_pred.copy()
+    
+    fig_trend = go.Figure()
+    
+    # Data historis
+    fig_trend.add_trace(go.Scatter(
+        x=hist_data['id_tahun'],
+        y=hist_data['total'],
+        mode='lines+markers',
+        name='Total (Historical)',
+        line=dict(color='#2ecc71', width=3)
+    ))
+    
+    fig_trend.add_trace(go.Scatter(
+        x=hist_data['id_tahun'],
+        y=hist_data['laki_laki'],
+        mode='lines+markers',
+        name='Laki-laki (Historical)',
+        line=dict(color='#3498db', width=2)
+    ))
+    
+    fig_trend.add_trace(go.Scatter(
+        x=hist_data['id_tahun'],
+        y=hist_data['perempuan'],
+        mode='lines+markers',
+        name='Perempuan (Historical)',
+        line=dict(color='#e74c3c', width=2)
+    ))
+    
+    # Data prediksi
+    fig_trend.add_trace(go.Scatter(
+        x=pred_data['Tahun'],
+        y=pred_data['Total'],
+        mode='lines+markers',
+        name='Total (Predicted)',
+        line=dict(color='#2ecc71', width=3, dash='dash')
+    ))
+    
+    fig_trend.add_trace(go.Scatter(
+        x=pred_data['Tahun'],
+        y=pred_data['Laki-laki'],
+        mode='lines+markers',
+        name='Laki-laki (Predicted)',
+        line=dict(color='#3498db', width=2, dash='dash')
+    ))
+    
+    fig_trend.add_trace(go.Scatter(
+        x=pred_data['Tahun'],
+        y=pred_data['Perempuan'],
+        mode='lines+markers',
+        name='Perempuan (Predicted)',
+        line=dict(color='#e74c3c', width=2, dash='dash')
+    ))
+    
+    fig_trend.update_layout(
+        title=f'Tren Penduduk Kelompok {selected_group}',
         xaxis_title='Tahun',
         yaxis_title='Jumlah Penduduk',
         hovermode='x unified',
-        legend=dict(
-            orientation="h",
-            yanchor="bottom",
-            y=1.02,
-            xanchor="right",
-            x=1
-        )
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
     )
-
-    st.plotly_chart(fig, use_container_width=True)
-
-    # Display prediction table
-    st.header("Tabel Prediksi Detail")
     
+    st.plotly_chart(fig_trend, use_container_width=True)
+    
+    # ======= TABEL PREDIKSI DAN KINERJA MODEL =======
+    st.header("Detail Data Prediksi")
+    
+    # Tabel prediksi
     def format_value(x, is_pct=False):
         if pd.isna(x):
             return "-"
@@ -295,14 +421,10 @@ def app():
         styled_pred_df.style.applymap(style_negative_positive, subset=['% Δ Total', '% Δ Laki', '% Δ Perempuan']),
         use_container_width=True
     )
-
-    st.write("*% Δ Laki-laki : presentase perubahan jumlah laki-laki dari data sebelumnya")
-    st.write("*% Δ Perempuan : presentase perubahan jumlah perempuan dari data sebelumnya")
-    st.write("*% Δ Total : presentase perubahan jumlah penduduk (laki-laki dan perempuan) dari data sebelumnya")
-
-    # Model performance table
-    st.header("Model Prediksi Berdasarkan MAPE dan R²")
-
+    
+    # Tabel kinerja model
+    st.subheader("Kinerja Model Prediksi")
+    
     perf_df = pd.DataFrame([
         {
             'Kelompok Umur': group,
@@ -314,18 +436,43 @@ def app():
             'R² Perempuan': f"{metrics[group]['R² Perempuan']:.3f}"
         }
         for group in age_groups
-    ]).reset_index(drop=True)  # Reset index
+    ]).reset_index(drop=True)
 
     st.dataframe(
         perf_df,
         use_container_width=True,
         hide_index=True
     )
-
-    st.write("*MAPE (Mean Absolute Precentage Error) : Rata - rata presentase dibandingkan dengan nilai aslinya. " \
-    "Semakin kecil MAPE semakin akurat model")
-    st.write("*R-squared : Mengukur seberapa baik model menjelaskan variasi data. " \
-    "Semakin mendekati angka 1 semakin baik model menjelaskan variasi data")
+    
+    st.info("""
+    **Interpretasi Kinerja Model**:
+    - **MAPE (Mean Absolute Percentage Error)**: Semakin kecil semakin baik (akurasi prediksi)
+    - **R² (Koefisien Determinasi)**: Semakin mendekati 1 semakin baik (kemampuan menjelaskan variasi data)
+    """)
+    
+    # ======= IMPLIKASI KEBIJAKAN =======
+    st.header("Implikasi Kebijakan")
+    
+    # Identifikasi kelompok umur dengan pertumbuhan tercepat dan terendah
+    fastest_group = sorted_groups[0][0]
+    slowest_group = sorted_groups[-1][0]
+    
+    # Analisis implikasi
+    implications = {
+        "0-14": "Pertumbuhan tinggi di kelompok usia muda memerlukan investasi di pendidikan dan fasilitas anak",
+        "15-60": "Kelompok usia produktif memerlukan lapangan kerja dan program pengembangan keterampilan",
+        "60+": "Pertumbuhan kelompok lansia memerlukan pengembangan sistem kesehatan dan pensiun"
+    }
+    
+    st.write(f"**Analisis Prediksi:**")
+    st.write(f"- Kelompok usia **{fastest_group}** diprediksi tumbuh paling cepat, memerlukan perhatian khusus di bidang: {implications.get(fastest_group, 'kebutuhan spesifik')}")
+    st.write(f"- Kelompok usia **{slowest_group}** diprediksi tumbuh paling lambat, memerlukan evaluasi terhadap kebijakan terkait")
+    
+    st.write("**Rekomendasi Umum:**")
+    st.write("- Pengembangan fasilitas pendidikan untuk kelompok usia muda")
+    st.write("- Program pelatihan kerja untuk meningkatkan produktivitas usia kerja")
+    st.write("- Penguatan sistem kesehatan dan jaminan sosial untuk lansia")
+    st.write("- Kebijakan kependudukan yang memperhatikan dinamika perubahan struktur umur")
 
     st.markdown("---")
     st.caption("© 2025 - Yudith Nico Priambodo")

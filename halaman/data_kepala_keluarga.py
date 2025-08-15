@@ -89,7 +89,7 @@ def app():
     df = get_population_data()
 
     # Tampilkan tabel dengan tombol hapus per baris
-    col1, col2, col3, col4, col5 = st.columns([2, 3, 3, 3, 2])
+    col1, col2, col3, col4, col5, col6= st.columns([1.4, 1.6, 1.6, 1.6, 1.6, 6])
     with col1:
         st.write("Tahun")
     with col2:
@@ -100,6 +100,8 @@ def app():
         st.write("Total")
     with col5:
         st.write("Hapus")
+    with col6:
+        st.write("")
 
     # Dialog untuk konfirmasi update
     @st.dialog("Konfirmasi Perubahan")
@@ -148,6 +150,8 @@ def app():
         with col5:
             if st.button("Hapus", key=f"hapus_{index}"):
                 confirm_delete(int(row["id_tahun"]))  # Konversi ke integer
+        with col6:
+            st.write("")
 
         # Jika ada perubahan data, tampilkan dialog konfirmasi update
         if (pria != row["pria"] or wanita != row["wanita"]):
@@ -155,28 +159,30 @@ def app():
 
     # Form untuk menambahkan data baru
     st.subheader("Tambah Data Baru")
-    with st.form(f"add_form_{st.session_state.form_key}"):
-        col1, col2 = st.columns(2)
-        with col1:
-            tahun_baru = st.number_input("Masukkan tahun", min_value=2024, max_value=3000, step=1, format="%d", key=f"tahun_input_{st.session_state.form_key}")
-        with col2:
-            st.write("")  # Spacer
-        
-        col3, col4 = st.columns(2)
-        with col3:
-            pria = st.number_input("Jumlah Kepala Keluarga Pria", min_value=0, step=1, key=f"pria_input_{st.session_state.form_key}")
-        with col4:
-            wanita = st.number_input("Jumlah Kepala Keluarga Wanita", min_value=0, step=1, key=f"wanita_input_{st.session_state.form_key}")
-        
-        # Hitung total otomatis
-        jumlah_kepala_keluarga = pria + wanita
-        st.write(f"**Total Jumlah Kepala Keluarga:** {jumlah_kepala_keluarga}")
-        
-        if st.form_submit_button("Tambah Data"):
-            if jumlah_kepala_keluarga == 0:
-                st.error("Jumlah kepala keluarga tidak boleh nol!")
-            elif check_year_exists(tahun_baru):
-                st.error(f"Data kepala keluarga untuk tahun {tahun_baru} sudah ada!")
-            else:
-                add_year_if_not_exists(tahun_baru)
-                confirm_tambah(tahun_baru, pria, wanita)
+    col1, col2 = st.columns([1,2.5])
+    with col1:
+        with st.form(f"add_form_{st.session_state.form_key}"):
+            input_col1, input_col2 = st.columns(2)
+            with input_col1:
+                tahun_baru = st.number_input("Masukkan tahun", min_value=2024, max_value=3000, step=1, format="%d", key=f"tahun_input_{st.session_state.form_key}")
+            with input_col2:
+                st.write("")  # Spacer
+            
+            input_col3, input_col4 = st.columns(2)
+            with input_col3:
+                pria = st.number_input("Jumlah Kepala Keluarga Pria", min_value=0, step=1, key=f"pria_input_{st.session_state.form_key}")
+            with input_col4:
+                wanita = st.number_input("Jumlah Kepala Keluarga Wanita", min_value=0, step=1, key=f"wanita_input_{st.session_state.form_key}")
+            
+            # Hitung total otomatis
+            jumlah_kepala_keluarga = pria + wanita
+            st.write(f"**Total Jumlah Kepala Keluarga:** {jumlah_kepala_keluarga}")
+            
+            if st.form_submit_button("Tambah Data"):
+                if jumlah_kepala_keluarga == 0:
+                    st.error("Jumlah kepala keluarga tidak boleh nol!")
+                elif check_year_exists(tahun_baru):
+                    st.error(f"Data kepala keluarga untuk tahun {tahun_baru} sudah ada!")
+                else:
+                    add_year_if_not_exists(tahun_baru)
+                    confirm_tambah(tahun_baru, pria, wanita)

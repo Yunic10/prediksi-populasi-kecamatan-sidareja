@@ -33,6 +33,15 @@ def app():
     df["% Perubahan Wanita"] = df["wanita"].pct_change() * 100
     df["% Perubahan jumlah_kepala_keluarga"] = df["jumlah_kepala_keluarga"].pct_change() * 100
     
+    # Calculate gender ratio and proportions
+    df['Rasio Gender'] = (df['pria'] / df['wanita']) * 100
+    df['% Pria'] = (df['pria'] / df['jumlah_kepala_keluarga']) * 100
+    df['% Wanita'] = (df['wanita'] / df['jumlah_kepala_keluarga']) * 100
+    
+    # Calculate average household size (if we have population data)
+    # This is an example - you would need to fetch actual population data
+    # df['Rata-rata Anggota Keluarga'] = df['jumlah_penduduk'] / df['jumlah_kepala_keluarga']
+    
     # Train model for each category
     models = {}
     metrics = {}
@@ -102,17 +111,17 @@ def app():
 
     with cols[2]:
         st.metric(
-            "Total Kepala Keluarga (2024)",
+            f"Total Kepala Keluarga {last_year+1}",
             f"{predictions['pria'][0] + predictions['wanita'][0]:,.0f}",
             delta=f"{changes['jumlah_kepala_keluarga'][0]:+.1f}%"
         )
         st.metric(
-            "Total Kepala Keluarga (2025)",
+            f"Total Kepala Keluarga {last_year+2}",
             f"{predictions['pria'][1] + predictions['wanita'][1]:,.0f}",
             delta=f"{changes['jumlah_kepala_keluarga'][1]:+.1f}%"
         )
         st.metric(
-            "Total Kepala Keluarga (2026)",
+            f"Total Kepala Keluarga {last_year+3}",
             f"{predictions['pria'][2] + predictions['wanita'][2]:,.0f}",
             delta=f"{changes['jumlah_kepala_keluarga'][2]:+.1f}%"
         )
@@ -146,7 +155,7 @@ def app():
     fig_bar.add_trace(go.Bar(
         x=viz_df[viz_df['Type']=='Historical']['id_tahun'],
         y=viz_df[viz_df['Type']=='Historical']['wanita'],
-        name='wanita (Historical)',
+        name='Kepala Keluarga Wanita (Historical)',
         marker_color='#f39c12',
         base=viz_df[viz_df['Type']=='Historical']['pria']
     ))
@@ -162,7 +171,7 @@ def app():
     fig_bar.add_trace(go.Bar(
         x=pred_df['id_tahun'],
         y=pred_df['wanita'],
-        name='wanita (Predicted)',
+        name='Kepala Keluarga Wanita (Predicted)',
         marker_color='#d35400',
         base=pred_df['pria']
     ))
@@ -176,63 +185,140 @@ def app():
 
     st.plotly_chart(fig_bar, use_container_width=True)
     
-    # ======= HISTORICAL DATA TABLE =======
-    st.header("Data Historis")
+    # ======= ANALISIS KEPALA KELUARGA =======
+    st.header("Analisis Kepala Keluarga")
     
-    # Format the historical data
-    hist_df = df.copy()
-    hist_df = hist_df.rename(columns={
-        'id_tahun': 'Tahun',
-        'pria': 'Pria',
-        'wanita': 'Wanita',
-        'jumlah_kepala_keluarga': 'Total Kepala Keluarga',
-        '% Perubahan Pria': '% Δ Pria',
-        '% Perubahan Wanita': '% Δ Wanita',
-        '% Perubahan jumlah_kepala_keluarga': '% Δ Total'
-    })
+    # 1. Tren Pertumbuhan
+    st.subheader("Tren Pertumbuhan Kepala Keluarga")
     
-    # Convert to formatted strings
-    hist_df['Tahun'] = hist_df['Tahun'].astype(str)  
-    hist_df['Pria'] = hist_df['Pria'].apply(lambda x: f"{x:,.0f}")
-    hist_df['Wanita'] = hist_df['Wanita'].apply(lambda x: f"{x:,.0f}")
-    hist_df['Total Kepala Keluarga'] = hist_df['Total Kepala Keluarga'].apply(lambda x: f"{x:,.0f}")
+    # Filter data untuk menghilangkan tahun pertama (tidak ada perubahan)
+    growth_df = df[df['id_tahun'] > df['id_tahun'].min()]
     
-    # Apply percentage formatting
-    pct_cols = ['% Δ Pria', '% Δ Wanita', '% Δ Total']
-    for col in pct_cols:
-        if col in hist_df.columns:
-            hist_df[col] = hist_df[col].apply(lambda x: f"{x:+.1f}%" if pd.notnull(x) else "")
+    fig_growth = px.line(
+        growth_df,
+        x='id_tahun',
+        y=['% Perubahan Pria', '% Perubahan Wanita', '% Perubahan jumlah_kepala_keluarga'],
+        labels={'value': 'Persentase Pertumbuhan (%)', 'id_tahun': 'Tahun', 'variable': 'Kategori'},
+        title='Tren Pertumbuhan Kepala Keluarga per Tahun',
+        markers=True
+    )
+    fig_growth.update_layout(
+        yaxis_title="Pertumbuhan (%)",
+        legend_title="Kategori",
+        hovermode="x unified"
+    )
+    st.plotly_chart(fig_growth, use_container_width=True)
     
-    # Display the table with styling
-    st.dataframe(
-        hist_df.style.map(style_negative_positive, subset=pct_cols),
-        use_container_width=True,
-        hide_index=True
+    # 3. Perbandingan Historis
+    st.subheader("Perbandingan Historis")
+    
+    fig_comparison = go.Figure()
+    
+    # Line untuk pria
+    fig_comparison.add_trace(go.Scatter(
+        x=df['id_tahun'],
+        y=df['pria'],
+        name='Kepala Keluarga Pria',
+        line=dict(color='#3498db', width=3)
+    ))
+    
+    # Line untuk wanita
+    fig_comparison.add_trace(go.Scatter(
+        x=df['id_tahun'],
+        y=df['wanita'],
+        name='Kepala Keluarga Wanita',
+        line=dict(color='#f39c12', width=3)
+    ))
+    
+    # Line untuk total
+    fig_comparison.add_trace(go.Scatter(
+        x=df['id_tahun'],
+        y=df['jumlah_kepala_keluarga'],
+        name='Total Kepala Keluarga',
+        line=dict(color='#2ecc71', width=4, dash='dash')
+    ))
+    
+    fig_comparison.update_layout(
+        title='Perkembangan Jumlah Kepala Keluarga',
+        xaxis_title='Tahun',
+        yaxis_title='Jumlah Kepala Keluarga',
+        hovermode='x unified'
+    )
+    
+    st.plotly_chart(fig_comparison, use_container_width=True)
+    
+    # 4. Proyeksi Pertumbuhan Berdasarkan Tren
+    st.subheader("Proyeksi Pertumbuhan Berdasarkan Tren")
+    
+    # Hitung rata-rata pertumbuhan
+    avg_growth_total = df['% Perubahan jumlah_kepala_keluarga'].mean()
+    avg_growth_pria = df['% Perubahan Pria'].mean()
+    avg_growth_wanita = df['% Perubahan Wanita'].mean()
+    
+    col1, col2, col3 = st.columns(3)
+    col1.metric("Rata-rata Pertumbuhan Total", f"{avg_growth_total:.2f}%")
+    col2.metric("Rata-rata Pertumbuhan Pria", f"{avg_growth_pria:.2f}%")
+    col3.metric("Rata-rata Pertumbuhan Wanita", f"{avg_growth_wanita:.2f}%")
+    
+    # ======= ANALISIS KEPALA KELUARGA =======
+    st.header("Analisis Kepala Keluarga")
+
+    # 1. Tren Rasio Gender (Pria:Wanita)
+    st.subheader("Tren Rasio Gender Kepala Keluarga")
+
+    # Hitung rasio pria:wanita
+    df['Rasio Pria:Wanita'] = df.apply(lambda row: f"{row['pria']/row['wanita']:.1f}:1", axis=1)
+
+    # Untuk prediksi
+    pred_df['Rasio Pria:Wanita'] = pred_df.apply(lambda row: f"{row['pria']/row['wanita']:.1f}:1", axis=1)
+
+    # Gabungkan data historical dan prediksi untuk visualisasi
+    ratio_df = pd.concat([
+        df[['id_tahun', 'Rasio Pria:Wanita']].tail(8),
+        pred_df[['id_tahun', 'Rasio Pria:Wanita']]
+    ])
+
+    # Visualisasi tren rasio
+    fig_ratio = px.line(
+        ratio_df,
+        x='id_tahun',
+        y=[float(r.split(':')[0]) for r in ratio_df['Rasio Pria:Wanita']],
+        labels={'y': 'Rasio Pria:Wanita', 'x': 'Tahun'},
+        title='Tren Rasio Kepala Keluarga Pria vs Wanita',
+        markers=True,
+        text=ratio_df['Rasio Pria:Wanita']
     )
 
-    st.write("*% Δ Pria : presentase perubahan jumlah pria dari data sebelumnya")
-    st.write("*% Δ Wanita : presentase perubahan jumlah wanita dari data sebelumnya")
-    st.write("*% Δ Total : presentase perubahan jumlah kepala keluarga (pria dan wanita) dari data sebelumnya")
-    
-    # ======= MODEL PERFORMANCE =======
-    st.header("Model Prediksi Berdasarkan MAPE dan R²")
-    
-    perf_df = pd.DataFrame(metrics).T.reset_index()
-    perf_df.columns = ['Kategori', 'MAPE (%)', 'R²']
-    
-    st.dataframe(
-        perf_df.style.format({
-            'MAPE (%)': '{:,.1f}%',
-            'R²': '{:.3f}'
-        }),
-        use_container_width=True,
-        hide_index=True
+    fig_ratio.update_traces(
+        textposition='top center',
+        textfont=dict(color='#2c3e50', size=12),
+        hovertemplate="<b>Tahun %{x}</b><br>Rasio: %{text}<extra></extra>"
     )
 
-    st.write("*MAPE (Mean Absolute Precentage Error) : Rata - rata presentase dibandingkan dengan nilai aslinya. " \
-    "Semakin kecil MAPE semakin akurat model")
-    st.write("*R-squared : Mengukur seberapa baik model menjelaskan variasi data. " \
-    "Semakin mendekati angka 1 semakin baik model menjelaskan variasi data")
+    fig_ratio.update_layout(
+        yaxis_title="Rasio (Pria:Wanita)",
+        hovermode="x unified",
+        yaxis_tickformat=".1f"
+    )
 
+    st.plotly_chart(fig_ratio, use_container_width=True)
+
+    # Informasi Rasio Saat Ini
+    st.subheader("Analisis Rasio Saat Ini")
+    current_year = df['id_tahun'].max()
+    current_ratio = df[df['id_tahun'] == current_year]['Rasio Pria:Wanita'].values[0]
+    ratio_value = float(current_ratio.split(':')[0])
+
+    interpretation = ""
+    if ratio_value > 1.5:
+        interpretation = f"Rasio {current_ratio} menunjukkan dominasi signifikan kepala keluarga pria"
+    elif ratio_value < 0.8:
+        interpretation = f"Rasio {current_ratio} menunjukkan dominasi kepala keluarga wanita"
+    else:
+        interpretation = f"Rasio {current_ratio} menunjukkan keseimbangan gender yang baik"
+
+    st.markdown(f"**Tahun {current_year}**: {interpretation}")
+    
+    
     st.markdown("---")
     st.caption("© 2025 - Yudith Nico Priambodo")
