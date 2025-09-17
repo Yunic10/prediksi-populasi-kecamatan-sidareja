@@ -22,12 +22,6 @@ def app():
     df["%_perubahan_keluar"] = df["migrasi_keluar"].pct_change() * 100
     df["%_perubahan_bersih"] = df['migrasi_bersih'].pct_change() * 100
     
-    # Hitung rasio masuk/keluar
-    df['rasio_masuk_keluar'] = df.apply(
-        lambda row: f"{row['migrasi_masuk']/row['migrasi_keluar']:.1f}:1" if row['migrasi_keluar'] > 0 else 'N/A', 
-        axis=1
-    )
-    
     # ======= MODEL TRAINING =======
     st.header("Prediksi Tahun Berikutnya")
     
@@ -215,22 +209,27 @@ def app():
     
     # ======= ANALISIS MIGRASI =======
     st.header("Analisis Migrasi")
-    
-    # 1. Tren Rasio Masuk/Keluar
-    st.subheader("Tren Rasio Migrasi Masuk vs Keluar")
-    
-    # Hitung rasio untuk data historis
+
+    # Hitung kolom rasio yang diperlukan untuk data historis
     df['rasio_float'] = df.apply(
         lambda row: row['migrasi_masuk']/row['migrasi_keluar'] if row['migrasi_keluar'] > 0 else np.nan, 
         axis=1
     )
-    
-    # Untuk prediksi
+    df['rasio_masuk_keluar'] = df.apply(
+        lambda row: f"{row['migrasi_masuk']/row['migrasi_keluar']:.2f}:1" if row['migrasi_keluar'] > 0 else "Tidak Terdefinisi", 
+        axis=1
+    )
+
+    # Untuk prediksi - hitung rasio dan format teks
     pred_ratio_vals = [
-        masuk/keluar 
+        masuk/keluar if keluar > 0 else np.nan
         for masuk, keluar in zip(predictions['migrasi_masuk'], predictions['migrasi_keluar'])
     ]
-    
+    pred_ratios = [
+        f"{masuk/keluar:.2f}:1" if keluar > 0 else "Tidak Terdefinisi"
+        for masuk, keluar in zip(predictions['migrasi_masuk'], predictions['migrasi_keluar'])
+    ]
+
     # Gabungkan data
     ratio_df = pd.DataFrame({
         'id_tahun': np.concatenate([df['id_tahun'].tail(5).values, next_years.flatten()]),
@@ -238,7 +237,7 @@ def app():
         'Type': ['Historical'] * 5 + ['Predicted'] * 3,
         'Label': list(df['rasio_masuk_keluar'].tail(5).values) + pred_ratios
     })
-    
+
     # Visualisasi tren rasio
     fig_ratio = px.line(
         ratio_df,
@@ -250,24 +249,24 @@ def app():
         title='Rasio Migrasi Masuk vs Keluar',
         labels={'Rasio': 'Rasio (Masuk:Keluar)', 'id_tahun': 'Tahun'}
     )
-    
+
     fig_ratio.update_traces(
         textposition='top center',
         textfont=dict(color='#2c3e50', size=12),
         line=dict(width=3),
         marker=dict(size=10)
     )
-    
+
     # Tambahkan garis di rasio 1:1
     fig_ratio.add_hline(y=1.0, line_dash="dash", line_color="grey", opacity=0.7)
-    
+
     fig_ratio.update_layout(
         hovermode="x unified",
         yaxis_title="Rasio (Masuk:Keluar)",
         legend_title="Tipe Data",
         yaxis_tickformat=".1f"
     )
-    
+
     st.plotly_chart(fig_ratio, use_container_width=True)
     
     # 2. Tren Migrasi Bersih

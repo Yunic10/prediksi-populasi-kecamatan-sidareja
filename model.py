@@ -8,6 +8,7 @@ from sklearn.preprocessing import PolynomialFeatures, StandardScaler
 from sklearn.pipeline import Pipeline
 import os
 from dotenv import load_dotenv
+import requests
 
 load_dotenv()
 
@@ -18,11 +19,12 @@ supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 def fetch_data(table_name, feature_columns, target_columns):
     try:
-        # Fetch data from Supabase
-        response = supabase.table(table_name).select("*").execute()
+        # Fetch data from API 
+        response = requests.get("http://127.0.0.1:8000/data/" + table_name).json()
+        print(response)
         
-        if response.data:
-            df = pd.DataFrame(response.data)
+        if response['data']:
+            df = pd.DataFrame(response['data'])
             
             # Ensure all required columns exist
             required_columns = feature_columns + target_columns

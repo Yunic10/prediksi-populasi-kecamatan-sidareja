@@ -78,8 +78,7 @@ def update_population_data(id_tahun, jumlah_kepala_keluarga, pria, wanita):
 
 # Fungsi utama aplikasi
 def app():
-    st.header("Data Jumlah Kepala Keluarga")
-    st.title("Manajemen Data Kepala Keluarga")
+    st.header("Data Jumlah Kepala Keluarga di Kecamatan Sidareja")
 
     # Inisialisasi session state untuk form reset
     if 'form_key' not in st.session_state:
@@ -87,71 +86,71 @@ def app():
 
     # Ambil data kepala keluarga
     df = get_population_data()
+    cardcolumn1, cardcolumn2 = st.columns([1,0.55])
+    with cardcolumn1:
+        with st.expander("Rincian Data", expanded=True):
+            # Tampilkan tabel dengan tombol hapus per baris
+            col1, col2, col3, col4, col5= st.columns([1.4, 1.6, 1.6, 1.6, 1.6])
+            with col1:
+                st.write("Tahun")
+            with col2:
+                st.write("Pria")
+            with col3:
+                st.write("Wanita")
+            with col4:
+                st.write("Total")
+            with col5:
+                st.write("Hapus")
+            
 
-    # Tampilkan tabel dengan tombol hapus per baris
-    col1, col2, col3, col4, col5, col6= st.columns([1.4, 1.6, 1.6, 1.6, 1.6, 6])
-    with col1:
-        st.write("Tahun")
-    with col2:
-        st.write("Pria")
-    with col3:
-        st.write("Wanita")
-    with col4:
-        st.write("Total")
-    with col5:
-        st.write("Hapus")
-    with col6:
-        st.write("")
+            # Dialog untuk konfirmasi update
+            @st.dialog("Konfirmasi Perubahan")
+            def confirm_update(id_tahun, pria, wanita):
+                total = pria + wanita
+                st.write(f"Apakah Anda yakin ingin memperbarui data untuk tahun {id_tahun}?")
+                if st.button("Ya, Perbarui"):
+                    update_population_data(id_tahun, total, pria, wanita)
+                    st.rerun()
 
-    # Dialog untuk konfirmasi update
-    @st.dialog("Konfirmasi Perubahan")
-    def confirm_update(id_tahun, pria, wanita):
-        total = pria + wanita
-        st.write(f"Apakah Anda yakin ingin memperbarui data untuk tahun {id_tahun}?")
-        if st.button("Ya, Perbarui"):
-            update_population_data(id_tahun, total, pria, wanita)
-            st.rerun()
+            # Dialog untuk konfirmasi hapus
+            @st.dialog("Konfirmasi Penghapusan")
+            def confirm_delete(id_tahun):
+                st.write(f"Apakah Anda yakin ingin menghapus data untuk tahun {id_tahun}?")
+                if st.button("Ya, Hapus"):
+                    delete_population_data(id_tahun)
+                    st.rerun()
 
-    # Dialog untuk konfirmasi hapus
-    @st.dialog("Konfirmasi Penghapusan")
-    def confirm_delete(id_tahun):
-        st.write(f"Apakah Anda yakin ingin menghapus data untuk tahun {id_tahun}?")
-        if st.button("Ya, Hapus"):
-            delete_population_data(id_tahun)
-            st.rerun()
+            # Dialog untuk konfirmasi tambah
+            @st.dialog("Konfirmasi Penambahan")
+            def confirm_tambah(tahun_baru, pria, wanita):
+                total = pria + wanita
+                st.write(f"Apakah Anda yakin ingin menambahkan data untuk tahun {tahun_baru}?")
+                if st.button("Ya, Tambah"):
+                    success, message = add_population_data(tahun_baru, total, pria, wanita)
+                    if success:
+                        st.success(message)
+                        # Reset form setelah berhasil menambah data
+                        st.session_state.form_key += 1
+                    else:
+                        st.error(message)
+                    st.rerun()
 
-    # Dialog untuk konfirmasi tambah
-    @st.dialog("Konfirmasi Penambahan")
-    def confirm_tambah(tahun_baru, pria, wanita):
-        total = pria + wanita
-        st.write(f"Apakah Anda yakin ingin menambahkan data untuk tahun {tahun_baru}?")
-        if st.button("Ya, Tambah"):
-            success, message = add_population_data(tahun_baru, total, pria, wanita)
-            if success:
-                st.success(message)
-                # Reset form setelah berhasil menambah data
-                st.session_state.form_key += 1
-            else:
-                st.error(message)
-            st.rerun()
+            # Tampilkan data dalam tabel
+            for index, row in df.iterrows():
+                with col1:
+                    tahun = st.number_input("", value=int(row["id_tahun"]), key=f"tahun{index}", label_visibility='collapsed', step=1, format="%d")
+                with col2:
+                    pria = st.number_input("", value=int(row["pria"]), key=f"Pria_{index}", label_visibility='collapsed', step=1, format="%d")
+                with col3:
+                    wanita = st.number_input("", value=int(row["wanita"]), key=f"Wanita_{index}", label_visibility='collapsed', step=1, format="%d")
+                with col4:
+                    # Hitung total otomatis dan tampilkan
+                    total_otomatis = pria + wanita
+                    total_display = st.number_input("", value=total_otomatis, key=f"total_{index}", label_visibility='collapsed', step=1, format="%d", disabled=True)
+                with col5:
+                    if st.button("Hapus", key=f"hapus_{index}"):
+                        confirm_delete(int(row["id_tahun"]))  # Konversi ke integer
 
-    # Tampilkan data dalam tabel
-    for index, row in df.iterrows():
-        with col1:
-            tahun = st.number_input("", value=int(row["id_tahun"]), key=f"tahun{index}", label_visibility='collapsed', step=1, format="%d")
-        with col2:
-            pria = st.number_input("", value=int(row["pria"]), key=f"Pria_{index}", label_visibility='collapsed', step=1, format="%d")
-        with col3:
-            wanita = st.number_input("", value=int(row["wanita"]), key=f"Wanita_{index}", label_visibility='collapsed', step=1, format="%d")
-        with col4:
-            # Hitung total otomatis dan tampilkan
-            total_otomatis = pria + wanita
-            total_display = st.number_input("", value=total_otomatis, key=f"total_{index}", label_visibility='collapsed', step=1, format="%d", disabled=True)
-        with col5:
-            if st.button("Hapus", key=f"hapus_{index}"):
-                confirm_delete(int(row["id_tahun"]))  # Konversi ke integer
-        with col6:
-            st.write("")
 
         # Jika ada perubahan data, tampilkan dialog konfirmasi update
         if (pria != row["pria"] or wanita != row["wanita"]):

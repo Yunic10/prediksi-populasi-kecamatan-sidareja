@@ -4,6 +4,7 @@ from supabase import create_client, Client
 from model import fetch_data
 import os
 from dotenv import load_dotenv
+import requests
 
 load_dotenv()
 
@@ -30,9 +31,14 @@ def add_population_data(id_tahun, jumlah_putus_sekolah):
             "id_tahun": int(id_tahun),  # Konversi ke integer
             "jumlah_putus_sekolah": int(jumlah_putus_sekolah)  # Konversi ke integer
         }).execute()
+        # payload = {
+        #     'id_tahun' : int(id_tahun),
+        #     'jumlah_putus_sekolah' : int(jumlah_putus_sekolah)  
+        # }
+        # response = requests.post('http://127.0.0.1/putus-sekolah', data=payload)
         
         # Cek apakah data berhasil ditambahkan
-        if response.data:  # Jika ada data yang dikembalikan, berarti sukses
+        if response.status_code == 200:  # Jika ada data yang dikembalikan, berarti sukses
             return True, "Data berhasil ditambahkan!"
         else:
             return False, "Gagal menambahkan data: Tidak ada data yang dikembalikan."
@@ -74,89 +80,91 @@ def update_population_data(id_tahun, jumlah_putus_sekolah):
 
 # Fungsi utama aplikasi
 def app():
-    st.header("Data Jumlah Putus Sekolah")
-    st.title("Manajemen Data Putus Sekolah")
-
+    st.header("Data Jumlah Putus Sekolah di Kecamatan Sidareja")
     # Inisialisasi session state untuk form reset
     if 'form_key' not in st.session_state:
         st.session_state.form_key = 0
 
     # Ambil data kepala putus_sekolah
     df = get_population_data()
+    cardcolumn1, cardcolumn2 = st.columns([1,0.9])
+    with cardcolumn1:
+        with st.expander("Rincian Data", expanded=True):
+            # Tampilkan tabel dengan tombol hapus per baris
+            col1, col2, col3= st.columns([0.8, 1.8, 1])
+            with col1:
+                st.write("Tahun")
+            with col2:
+                st.write("Jumlah Putus Sekolah")
+            with col3:
+                st.write("Hapus")
 
-    # Tampilkan tabel dengan tombol hapus per baris
-    col1, col2, col3 = st.columns([2, 3, 2])
-    with col1:
-        st.write("Tahun")
-    with col2:
-        st.write("Jumlah Putus Sekolah")
-    with col3:
-        st.write("Hapus")
+            # Dialog untuk konfirmasi update
+            @st.dialog("Konfirmasi Perubahan")
+            def confirm_update(id_tahun, jumlah_putus_sekolah):
+                st.write(f"Apakah Anda yakin ingin memperbarui data untuk tahun {id_tahun}?")
+                if st.button("Ya, Perbarui"):
+                    update_population_data(id_tahun, jumlah_putus_sekolah)
+                    st.rerun()
 
-    # Dialog untuk konfirmasi update
-    @st.dialog("Konfirmasi Perubahan")
-    def confirm_update(id_tahun, jumlah_putus_sekolah):
-        st.write(f"Apakah Anda yakin ingin memperbarui data untuk tahun {id_tahun}?")
-        if st.button("Ya, Perbarui"):
-            update_population_data(id_tahun, jumlah_putus_sekolah)
-            st.rerun()
+            # Dialog untuk konfirmasi hapus
+            @st.dialog("Konfirmasi Penghapusan")
+            def confirm_delete(id_tahun):
+                st.write(f"Apakah Anda yakin ingin menghapus data untuk tahun {id_tahun}?")
+                if st.button("Ya, Hapus"):
+                    delete_population_data(id_tahun)
+                    st.rerun()
 
-    # Dialog untuk konfirmasi hapus
-    @st.dialog("Konfirmasi Penghapusan")
-    def confirm_delete(id_tahun):
-        st.write(f"Apakah Anda yakin ingin menghapus data untuk tahun {id_tahun}?")
-        if st.button("Ya, Hapus"):
-            delete_population_data(id_tahun)
-            st.rerun()
+            # Dialog untuk konfirmasi tambah
+            @st.dialog("Konfirmasi Penambahan")
+            def confirm_tambah(tahun_baru, jumlah_putus_sekolah):
+                st.write(f"Apakah Anda yakin ingin menambahkan data untuk tahun {tahun_baru}?")
+                if st.button("Ya, Tambah"):
+                    success, message = add_population_data(tahun_baru, jumlah_putus_sekolah)
+                    if success:
+                        st.success(message)
+                        # Reset form setelah berhasil menambah data
+                        st.session_state.form_key += 1
+                    else:
+                        st.error(message)
+                    st.rerun()
 
-    # Dialog untuk konfirmasi tambah
-    @st.dialog("Konfirmasi Penambahan")
-    def confirm_tambah(tahun_baru, jumlah_putus_sekolah):
-        st.write(f"Apakah Anda yakin ingin menambahkan data untuk tahun {tahun_baru}?")
-        if st.button("Ya, Tambah"):
-            success, message = add_population_data(tahun_baru, jumlah_putus_sekolah)
-            if success:
-                st.success(message)
-                # Reset form setelah berhasil menambah data
-                st.session_state.form_key += 1
-            else:
-                st.error(message)
-            st.rerun()
+            # Tampilkan data dalam tabel
+            for index, row in df.iterrows():
+                with col1:
+                    tahun = st.number_input("", value=int(row["id_tahun"]), key=f"tahun{index}", label_visibility='collapsed', step=1, format="%d")
+                with col2:
+                    jumlah_putus_sekolah = st.number_input("", value=int(row["jumlah_putus_sekolah"]), key=f"jumlah_{index}", label_visibility='collapsed', step=1, format="%d")
+                with col3:
+                    if st.button("Hapus", key=f"hapus_{index}"):
+                        confirm_delete(int(row["id_tahun"]))  # Konversi ke integer
 
-    # Tampilkan data dalam tabel
-    for index, row in df.iterrows():
-        with col1:
-            tahun = st.number_input("", value=int(row["id_tahun"]), key=f"tahun{index}", label_visibility='collapsed', step=1, format="%d")
-        with col2:
-            jumlah_putus_sekolah = st.number_input("", value=int(row["jumlah_putus_sekolah"]), key=f"jumlah_{index}", label_visibility='collapsed', step=1, format="%d")
-        with col3:
-            if st.button("Hapus", key=f"hapus_{index}"):
-                confirm_delete(int(row["id_tahun"]))  # Konversi ke integer
-
-        # Jika ada perubahan data, tampilkan dialog konfirmasi update
-        if (jumlah_putus_sekolah != row["jumlah_putus_sekolah"]):
-            confirm_update(row["id_tahun"], jumlah_putus_sekolah)
+                # Jika ada perubahan data, tampilkan dialog konfirmasi update
+                if (jumlah_putus_sekolah != row["jumlah_putus_sekolah"]):
+                    confirm_update(row["id_tahun"], jumlah_putus_sekolah)
 
     # Form untuk menambahkan data baru
     st.subheader("Tambah Data Baru")
-    with st.form(f"add_form_{st.session_state.form_key}"):
-        col1, col2 = st.columns(2)
-        with col1:
-            tahun_baru = st.number_input("Masukkan tahun", min_value=2024, max_value=3000, step=1, format="%d", key=f"tahun_input_{st.session_state.form_key}")
-        with col2:
-            st.write("")  # Spacer
-        
-        col3, col4 = st.columns(2)
-        with col3:
-            jumlah_putus_sekolah = st.number_input("Jumlah Putus Sekolah", min_value=0, step=1, key=f"putus_input_{st.session_state.form_key}")
-        with col4:
-            st.write("")  # Spacer
-        
-        if st.form_submit_button("Tambah Data"):
-            if jumlah_putus_sekolah == 0:
-                st.error("Jumlah Putus Sekolah tidak boleh nol!")
-            elif check_year_exists(tahun_baru):
-                st.error(f"Data putus sekolah untuk tahun {tahun_baru} sudah ada!")
-            else:
-                add_year_if_not_exists(tahun_baru)
-                confirm_tambah(tahun_baru, jumlah_putus_sekolah)
+    inputcol1, inputcol2 = st.columns([2,6])
+    with inputcol1:
+        with st.form(f"add_form_{st.session_state.form_key}"):
+            col1, col2 = st.columns(2)
+            with col1:
+                tahun_baru = st.number_input("Masukkan tahun", min_value=2024, max_value=3000, step=1, format="%d", key=f"tahun_input_{st.session_state.form_key}")
+            with col2:
+                st.write("")  # Spacer
+            
+            col3, col4 = st.columns(2)
+            with col3:
+                jumlah_putus_sekolah = st.number_input("Jumlah Putus Sekolah", min_value=0, step=1, key=f"putus_input_{st.session_state.form_key}")
+            with col4:
+                st.write("")  # Spacer
+            
+            if st.form_submit_button("Tambah Data"):
+                if jumlah_putus_sekolah == 0:
+                    st.error("Jumlah Putus Sekolah tidak boleh nol!")
+                elif check_year_exists(tahun_baru):
+                    st.error(f"Data putus sekolah untuk tahun {tahun_baru} sudah ada!")
+                else:
+                    add_year_if_not_exists(tahun_baru)
+                    confirm_tambah(tahun_baru, jumlah_putus_sekolah)

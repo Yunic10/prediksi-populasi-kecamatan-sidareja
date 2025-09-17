@@ -31,28 +31,31 @@ def get_unconfirmed_users():
 
 def app():
     st.header("Konfirmasi Akun User Baru")
-    st.info("Halaman ini hanya dapat diakses oleh Superadmin.")
+    col1, col2 = st.columns([1.2 ,1])
+    with col1:
+        st.info("Halaman ini hanya dapat diakses oleh Superadmin.")
 
     unconfirmed_users = get_unconfirmed_users()
 
     if not unconfirmed_users:
         st.success("Tidak ada akun baru yang perlu dikonfirmasi saat ini.")
     else:
-        st.write("Berikut adalah daftar akun yang menunggu konfirmasi:")
+        st.write("")
         
-        for user in unconfirmed_users:
-            col1, col2, col3, col4 = st.columns([1, 2, 2, 2])
-            with col1:
-                st.write(user['id_admin'])
-            with col2:
-                st.write(user['nama'])
-            with col3:
-                st.write(user['username'])
-            with col4:
-                if st.button(f"Konfirmasi {user['username']}", key=f"confirm_{user['id_admin']}"):
-                    if confirm_user(user['id_admin']):
-                        st.success(f"Akun {user['username']} berhasil dikonfirmasi!")
-                        st.rerun()
-
-    st.markdown("---")
+    cardcolumn1, cardcolumn2 = st.columns([1,0.7])
+    with cardcolumn1:
+        with st.expander("Berikut adalah daftar akun yang menunggu konfirmasi:", expanded=True):   
+            for user in unconfirmed_users:
+                col1, col2, col3, col4= st.columns([1, 2, 2, 2.5])
+                with col1:
+                    st.write(user['id_admin'])
+                with col2:
+                    st.write(user['nama'])
+                with col3:
+                    st.write(user['username'])
+                with col4:
+                    if st.button(f"Konfirmasi"):
+                        if confirm_user(user['id_admin']):
+                            st.success(f"Akun {user['username']} berhasil dikonfirmasi!")
+                            st.rerun()
     st.write("Setelah dikonfirmasi, user dapat login ke sistem.") 

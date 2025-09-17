@@ -200,48 +200,48 @@ def app():
         st.info(f"ℹ️ **Tingkat Perceraian Stabil**: Rasio perceraian tahun terakhir ({last_ratio:.1f}%) "
                f"mendekati rata-rata historis ({avg_ratio:.1f}%)")
     
-    # ======= ANALISIS DAMPAK SOSIAL =======
-    st.header("Analisis Dampak Sosial")
+    # # ======= ANALISIS DAMPAK SOSIAL =======
+    # st.header("Analisis Dampak Sosial")
     
-    # Hitung perubahan rasio perceraian
-    last_ratio_value = df.iloc[-1]['Rasio Perceraian']
-    pred_ratio_change = [(ratio - last_ratio_value) for ratio in pred_ratio]
+    # # Hitung perubahan rasio perceraian
+    # last_ratio_value = df.iloc[-1]['Rasio Perceraian']
+    # pred_ratio_change = [(ratio - last_ratio_value) for ratio in pred_ratio]
     
-    # Buat rekomendasi berdasarkan tren
-    if any(change > 1.0 for change in pred_ratio_change):
-        recommendation = """
-        **⚠️ Peringatan: Diprediksi Peningkatan Tingkat Perceraian**
-        - Perlu program konseling keluarga dan pernikahan
-        - Tingkatkan edukasi tentang kesehatan hubungan
-        - Sediakan layanan dukungan untuk keluarga bermasalah
-        """
-        icon = "⚠️"
-        color = "#e74c3c"
-    elif all(change < 0 for change in pred_ratio_change):
-        recommendation = """
-        **✅ Tren Positif: Diprediksi Penurunan Tingkat Perceraian**
-        - Pertahankan program pencegahan perceraian
-        - Tingkatkan kualitas program bimbingan perkawinan
-        - Berikan apresiasi kepada lembaga yang berhasil menekan perceraian
-        """
-        icon = "✅"
-        color = "#2ecc71"
-    else:
-        recommendation = """
-        **↔️ Tren Stabil: Tingkat Perceraian Diprediksi Relatif Konstan**
-        - Monitor tren perceraian di berbagai wilayah
-        - Tingkatkan akses terhadap layanan konseling
-        - Lakukan penelitian mendalam tentang faktor penyebab perceraian
-        """
-        icon = "ℹ️"
-        color = "#3498db"
+    # # Buat rekomendasi berdasarkan tren
+    # if any(change > 1.0 for change in pred_ratio_change):
+    #     recommendation = """
+    #     **⚠️ Peringatan: Diprediksi Peningkatan Tingkat Perceraian**
+    #     - Perlu program konseling keluarga dan pernikahan
+    #     - Tingkatkan edukasi tentang kesehatan hubungan
+    #     - Sediakan layanan dukungan untuk keluarga bermasalah
+    #     """
+    #     icon = "⚠️"
+    #     color = "#e74c3c"
+    # elif all(change < 0 for change in pred_ratio_change):
+    #     recommendation = """
+    #     **✅ Tren Positif: Diprediksi Penurunan Tingkat Perceraian**
+    #     - Pertahankan program pencegahan perceraian
+    #     - Tingkatkan kualitas program bimbingan perkawinan
+    #     - Berikan apresiasi kepada lembaga yang berhasil menekan perceraian
+    #     """
+    #     icon = "✅"
+    #     color = "#2ecc71"
+    # else:
+    #     recommendation = """
+    #     **↔️ Tren Stabil: Tingkat Perceraian Diprediksi Relatif Konstan**
+    #     - Monitor tren perceraian di berbagai wilayah
+    #     - Tingkatkan akses terhadap layanan konseling
+    #     - Lakukan penelitian mendalam tentang faktor penyebab perceraian
+    #     """
+    #     icon = "ℹ️"
+    #     color = "#3498db"
     
-    st.markdown(f"""
-    <div style="background-color:{color}20; padding:15px; border-radius:10px; border-left:4px solid {color};">
-        <h4>{icon} Rekomendasi Kebijakan Berdasarkan Prediksi</h4>
-        {recommendation}
-    </div>
-    """, unsafe_allow_html=True)
+    # st.markdown(f"""
+    # <div style="background-color:{color}20; padding:15px; border-radius:10px; border-left:4px solid {color};">
+    #     <h4>{icon} Rekomendasi Kebijakan Berdasarkan Prediksi</h4>
+    #     {recommendation}
+    # </div>
+    # """, unsafe_allow_html=True)
     
     
     # ======= MODEL PERFORMANCE =======

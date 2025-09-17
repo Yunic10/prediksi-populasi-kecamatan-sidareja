@@ -5,6 +5,7 @@ import plotly.graph_objects as go
 import numpy as np
 from model import fetch_data, train_svm_model, predict_population
 
+
 def app():
     st.title("Analisis & Prediksi Anak Putus Sekolah")
     st.markdown("---")
@@ -225,48 +226,48 @@ def app():
     
     st.plotly_chart(fig, use_container_width=True)
     
-    # ======= ANALISIS DAMPAK =======
-    st.header("Analisis Dampak dan Implikasi")
+    # # ======= ANALISIS DAMPAK =======
+    # st.header("Analisis Dampak dan Implikasi")
     
-    # Hitung rata-rata prediksi
-    avg_prediction = predictions.mean()
-    pred_change = (avg_prediction - last_value) / last_value * 100
+    # # Hitung rata-rata prediksi
+    # avg_prediction = predictions.mean()
+    # pred_change = (avg_prediction - last_value) / last_value * 100
     
-    # Buat rekomendasi berdasarkan tren
-    if pred_change > 5:
-        recommendation = """
-        **⚠️ Peringatan: Diprediksi terjadi peningkatan signifikan**
-        - Perlu intervensi segera dari pemerintah
-        - Tingkatkan program pencegahan putus sekolah
-        - Perluas akses bantuan pendidikan
-        """
-        icon = "⚠️"
-        color = "#e74c3c"
-    elif pred_change < -5:
-        recommendation = """
-        **✅ Tren Positif: Diprediksi terjadi penurunan signifikan**
-        - Pertahankan kebijakan yang sudah berjalan
-        - Evaluasi program yang paling efektif
-        - Tingkatkan pendampingan di daerah rawan
-        """
-        icon = "✅"
-        color = "#2ecc71"
-    else:
-        recommendation = """
-        **↔️ Tren Stabil: Perubahan dalam kisaran normal**
-        - Monitor daerah dengan angka tinggi
-        - Tingkatkan kualitas pendidikan
-        - Perluas program pendidikan inklusif
-        """
-        icon = "↔️"
-        color = "#f39c12"
+    # # Buat rekomendasi berdasarkan tren
+    # if pred_change > 5:
+    #     recommendation = """
+    #     **⚠️ Peringatan: Diprediksi terjadi peningkatan signifikan**
+    #     - Perlu intervensi segera dari pemerintah
+    #     - Tingkatkan program pencegahan putus sekolah
+    #     - Perluas akses bantuan pendidikan
+    #     """
+    #     icon = "⚠️"
+    #     color = "#e74c3c"
+    # elif pred_change < -5:
+    #     recommendation = """
+    #     **✅ Tren Positif: Diprediksi terjadi penurunan signifikan**
+    #     - Pertahankan kebijakan yang sudah berjalan
+    #     - Evaluasi program yang paling efektif
+    #     - Tingkatkan pendampingan di daerah rawan
+    #     """
+    #     icon = "✅"
+    #     color = "#2ecc71"
+    # else:
+    #     recommendation = """
+    #     **↔️ Tren Stabil: Perubahan dalam kisaran normal**
+    #     - Monitor daerah dengan angka tinggi
+    #     - Tingkatkan kualitas pendidikan
+    #     - Perluas program pendidikan inklusif
+    #     """
+    #     icon = "↔️"
+    #     color = "#f39c12"
     
-    st.markdown(f"""
-    <div style="background-color:{color}20; padding:15px; border-radius:10px; border-left:4px solid {color};">
-        <h4>{icon} Rekomendasi Kebijakan Berdasarkan Prediksi</h4>
-        {recommendation}
-    </div>
-    """, unsafe_allow_html=True)
+    # st.markdown(f"""
+    # <div style="background-color:{color}20; padding:15px; border-radius:10px; border-left:4px solid {color};">
+    #     <h4>{icon} Rekomendasi Kebijakan Berdasarkan Prediksi</h4>
+    #     {recommendation}
+    # </div>
+    # """, unsafe_allow_html=True)
   
     # ======= MODEL PERFORMANCE =======
     st.header("Evaluasi Model Prediksi")
