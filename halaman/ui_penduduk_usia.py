@@ -338,7 +338,7 @@ def app():
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
         )
         
-        st.plotly_chart(fig_trend, use_container_width=True)
+        st.plotly_chart(fig_trend, width='stretch')
     
     # ======= ANALISIS HISTORIS =======
     st.header("Analisis Komposisi Penduduk")
@@ -367,7 +367,7 @@ def app():
         legend_title='Kelompok Umur',
         yaxis_title='Pertumbuhan (%)'
     )
-    st.plotly_chart(fig_growth, use_container_width=True)
+    st.plotly_chart(fig_growth, width='stretch')
     
     # 3. Rasio Gender per Kelompok Umur
     st.subheader("Rasio Gender per Kelompok Umur")
@@ -395,7 +395,7 @@ def app():
         yaxis_title='Rasio Gender'
     )
     fig_ratio.add_hline(y=1.0, line_dash="dash", line_color="grey", opacity=0.7)
-    st.plotly_chart(fig_ratio, use_container_width=True)
+    st.plotly_chart(fig_ratio, width='stretch')
     
     # Interpretasi rasio
     last_ratios = df[df['id_tahun'] == last_year][['kategori_usia', 'Rasio Gender']]
